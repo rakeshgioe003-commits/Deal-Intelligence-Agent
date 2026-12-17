@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deal Intelligence Agent — AI Sales & Revenue Copilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Left Navy Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+            <path d="M9 9h6v6H9z"></path>
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">DEAL INTELLIGENCE</div>
+          <div class="brand-subtitle">AI Revenue Copilot</div>
+        </div>
+        <button id="close-sidebar-btn" class="icon-btn mobile-only" aria-label="Close menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button class="nav-item active" data-tab="dashboard">📊 <span>Dashboard</span></button>
+        <button class="nav-item" data-tab="deals">💼 <span>Deals</span></button>
+        <button class="nav-item" data-tab="customers">👥 <span>Customers</span></button>
+        <button class="nav-item" data-tab="interactions">🕒 <span>Interaction History</span></button>
+        <button class="nav-item" data-tab="intelligence">✨ <span>AI Intelligence</span></button>
+        <button class="nav-item" data-tab="objections">🛡️ <span>Objection Analysis</span></button>
+        <button class="nav-item" data-tab="chat">🤖 <span>AI Chat Assistant</span></button>
+        <button class="nav-item" data-tab="voice">🎙️ <span>Voice Assistant</span></button>
+        <button class="nav-item" data-tab="settings">⚙️ <span>Settings</span></button>
+      </nav>
+
+      <div class="sidebar-status">
+        <div class="status-row">
+          <span>AI Engine</span>
+          <span id="sidebar-ai-badge" class="pill pill-amber">Checking...</span>
+        </div>
+        <div class="status-row">
+          <span>Long-Term Memory</span>
+          <span id="sidebar-memory-badge" class="pill pill-slate">Checking...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="open-sidebar-btn" class="icon-btn mobile-only" aria-label="Open menu">☰</button>
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input
+              id="global-search-input"
+              type="text"
+              placeholder="Search deals, customers, competitors..."
+              autocomplete="off"
+            />
+            <button id="clear-search-btn" class="clear-search hidden" aria-label="Clear search">✕</button>
+            <div id="global-search-dropdown" class="search-dropdown hidden"></div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="quick-chat-btn" class="btn btn-navy btn-sm desktop-only">🤖 Ask Copilot</button>
+          <button id="quick-voice-btn" class="btn btn-sky-outline btn-sm desktop-only">🎙️ Voice Mode</button>
+
+          <div class="notif-wrap">
+            <button id="notif-btn" class="icon-btn" aria-label="Notifications">
+              🔔
+              <span id="notif-count" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown hidden"></div>
+          </div>
+
+          <button id="profile-btn" class="profile-chip">
+            <span id="user-initials" class="avatar">AR</span>
+            <span class="profile-meta desktop-only">
+              <strong id="user-name-label">Alex Rivera</strong>
+              <small id="user-role-label">Account Executive</small>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Startup Warning Banner -->
+      <div id="warning-banner" class="warning-banner hidden">
+        <div id="warning-banner-text"></div>
+        <button id="warning-settings-link" class="link-btn">Configure in Settings</button>
+      </div>
+
+      <!-- Active Page View -->
+      <main id="page-content" class="page-content"></main>
+    </div>
+  </div>
+
+  <!-- Modal Backdrop & Containers -->
+  <div id="modal-root" class="modal-backdrop hidden">
+    <div id="modal-card" class="modal-card"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/charts.js"></script>
+  <script src="/js/voice.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

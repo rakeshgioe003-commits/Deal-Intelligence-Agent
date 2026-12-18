@@ -71,8 +71,10 @@ DEMO_MODE=false
 From `backend/`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
 ```
+
+> **Note:** Always run SQLite-backed deployments with `--workers 1` (single worker) so concurrent requests share SQLite WAL mode without write lock contention.
 
 FastAPI serves both the REST API (`/api/*`, `/health`, `/docs`) and the pure HTML/CSS/JS frontend at:
 

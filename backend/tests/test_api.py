@@ -265,3 +265,14 @@ def test_gemini_429_falls_back_to_groq_with_same_system_prompt_and_12_msg_limit(
         assert history_slice[-1]["content"] == "History message #18"
 
         client.delete(f"/api/conversations/{conv_id}")
+
+
+def test_sqlite_wal_and_busy_timeout_configured():
+    from sqlalchemy import text
+    from app.database.session import engine
+
+    with engine.connect() as conn:
+        journal_mode = conn.execute(text("PRAGMA journal_mode;")).scalar()
+        busy_timeout = conn.execute(text("PRAGMA busy_timeout;")).scalar()
+        assert str(journal_mode).lower() == "wal"
+        assert int(busy_timeout) == 30000

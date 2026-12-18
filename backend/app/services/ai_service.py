@@ -661,7 +661,7 @@ def generate_chat_response(
         .all()
     )[-12:]
 
-    # Save user message
+    # Save user message and commit immediately so SQLite write locks are not held during external API calls
     user_msg = AIMessage(
         conversation_id=conversation.id,
         role="user",
@@ -672,7 +672,7 @@ def generate_chat_response(
         sources_json="[]",
     )
     db.add(user_msg)
-    db.flush()
+    db.commit()
 
     # Retrieve persistent memories from Hindsight + SQLite
     hindsight_result = {"used": False, "memories": [], "reflection": "", "error": ""}

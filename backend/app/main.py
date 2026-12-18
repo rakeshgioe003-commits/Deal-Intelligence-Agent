@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 import logging
+import os
 from pathlib import Path
+import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -78,3 +80,12 @@ def serve_frontend():
     if index_file.exists():
         return FileResponse(str(index_file))
     return {"message": "Deal Intelligence Agent API is running. Place frontend/index.html to serve UI."}
+
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "8000")),
+        workers=1,
+    )

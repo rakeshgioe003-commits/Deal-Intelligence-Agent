@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 from typing import Any
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,9 @@ def customer_bank_id(customer_id: int) -> str:
     return f"customer-{customer_id}"
 
 
+HINDSIGHT_TIMEOUT_SECONDS = 4.0
+
+
 def _create_hindsight_client():
     if not settings.hindsight_configured():
         return None
@@ -49,8 +53,8 @@ def _create_hindsight_client():
     return Hindsight(
         base_url=settings.hindsight_base_url.rstrip("/"),
         api_key=settings.hindsight_api_key.strip(),
-        timeout=15.0,
-        max_attempts=2,
+        timeout=HINDSIGHT_TIMEOUT_SECONDS,
+        max_attempts=1,
     )
 
 
@@ -77,6 +81,7 @@ def retain_to_hindsight(
         }
 
     client = None
+    started = time.monotonic()
     try:
         client = _create_hindsight_client()
         d_bank = deal_bank_id(deal.id)
@@ -86,9 +91,10 @@ def retain_to_hindsight(
                 name=f"Deal: {deal.name} ({deal.company_name})",
                 mission="Store and recall customer interactions, pricing discussions, objections, competitor mentions, and negotiation history for this sales deal.",
             )
-        except Exception:
+        except Exception as bank_exc:
+            if time.monotonic() - started >= HINDSIGHT_TIMEOUT_SECONDS:
+                raise TimeoutError(f"Hindsight create_bank exceeded {HINDSIGHT_TIMEOUT_SECONDS}s") from bank_exc
             # Bank may already exist or auto-create on retain; retain() below is the source of truth.
-            pass
 
         res = client.retain(
             bank_id=d_bank,
@@ -101,8 +107,8 @@ def retain_to_hindsight(
         )
         synced = bool(getattr(res, "success", True))
 
-        # Also mirror customer-level memory into stable customer bank when customer_id exists
-        if deal.customer_id:
+        # Also mirror customer-level memory into stable customer bank if time budget remains
+        if deal.customer_id and (time.monotonic() - started) < (HINDSIGHT_TIMEOUT_SECONDS * 0.75):
             c_bank = customer_bank_id(deal.customer_id)
             try:
                 client.create_bank(
@@ -112,18 +118,19 @@ def retain_to_hindsight(
                 )
             except Exception:
                 pass
-            try:
-                client.retain(
-                    bank_id=c_bank,
-                    content=content,
-                    timestamp=timestamp,
-                    context=context,
-                    document_id=f"{document_id}-cust",
-                    metadata=metadata,
-                    tags=tags + [f"deal:{deal.id}"],
-                )
-            except Exception as cust_exc:
-                logger.warning("Hindsight customer bank retain warning: %s", cust_exc)
+            if (time.monotonic() - started) < HINDSIGHT_TIMEOUT_SECONDS:
+                try:
+                    client.retain(
+                        bank_id=c_bank,
+                        content=content,
+                        timestamp=timestamp,
+                        context=context,
+                        document_id=f"{document_id}-cust",
+                        metadata=metadata,
+                        tags=tags + [f"deal:{deal.id}"],
+                    )
+                except Exception as cust_exc:
+                    logger.warning("Hindsight customer bank retain warning: %s", cust_exc)
 
         return {
             "synced": synced,
@@ -175,10 +182,14 @@ def recall_from_hindsight(
     collected: list[dict[str, Any]] = []
     seen_texts: set[str] = set()
     errors: list[str] = []
+    started = time.monotonic()
 
     try:
         client = _create_hindsight_client()
         for bank in bank_ids:
+            if (time.monotonic() - started) >= HINDSIGHT_TIMEOUT_SECONDS:
+                errors.append(f"Hindsight recall skipped after {HINDSIGHT_TIMEOUT_SECONDS}s timeout")
+                break
             try:
                 resp = client.recall(bank_id=bank, query=query, max_tokens=max_tokens)
                 for item in getattr(resp, "results", []) or []:
@@ -196,9 +207,11 @@ def recall_from_hindsight(
                         })
             except Exception as exc:
                 errors.append(f"{bank}: {exc}")
+                # Immediately skip remaining Hindsight requests when Hindsight is slow or unreachable
+                break
 
         reflection_text = ""
-        if deal_id and collected:
+        if deal_id and collected and (time.monotonic() - started) < (HINDSIGHT_TIMEOUT_SECONDS * 0.5):
             try:
                 ref = client.reflect(bank_id=deal_bank_id(deal_id), query=query)
                 reflection_text = (getattr(ref, "text", "") or "").strip()
@@ -206,7 +219,7 @@ def recall_from_hindsight(
                 reflection_text = ""
 
         return {
-            "used": len(collected) > 0 or not errors,
+            "used": len(collected) > 0,
             "memories": collected,
             "reflection": reflection_text,
             "error": "; ".join(errors),

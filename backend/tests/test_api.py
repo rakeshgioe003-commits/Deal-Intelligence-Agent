@@ -276,3 +276,66 @@ def test_sqlite_wal_and_busy_timeout_configured():
         busy_timeout = conn.execute(text("PRAGMA busy_timeout;")).scalar()
         assert str(journal_mode).lower() == "wal"
         assert int(busy_timeout) == 30000
+
+
+def test_hindsight_strict_4s_timeout_and_immediate_sqlite_chat_fallback(monkeypatch):
+    from app.config import settings
+    from app.database.session import SessionLocal
+    from app.models.entities import Deal
+    from app.services import ai_service, memory_service
+
+    # 1. Verify _create_hindsight_client uses timeout=4.0 and max_attempts=1
+    monkeypatch.setattr(settings, "hindsight_api_key", "dummy-hindsight-key-for-test")
+    client_instance = memory_service._create_hindsight_client()
+    try:
+        assert client_instance._timeout == 4.0
+        assert client_instance._max_attempts == 1
+    finally:
+        client_instance.close()
+
+    # 2. Verify chat immediately skips Hindsight when it times out / is unreachable and answers from SQLite
+    class SlowBrokenHindsightClient:
+        def recall(self, **kwargs):
+            raise TimeoutError("Hindsight request timed out after 4.0s")
+
+        def close(self):
+            pass
+
+    class FakeGeminiModels:
+        def generate_content(self, **kwargs):
+            class Resp:
+                text = "Answered directly from SQLite context without waiting for Hindsight."
+
+            return Resp()
+
+    class FakeGeminiClient:
+        models = FakeGeminiModels()
+
+    monkeypatch.setattr(memory_service, "_create_hindsight_client", lambda: SlowBrokenHindsightClient())
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(settings, "ai_provider", "auto")
+    monkeypatch.setattr(settings, "gemini_api_key", "dummy-gemini-key-for-test")
+    monkeypatch.setattr(ai_service, "_get_gemini_client", lambda: FakeGeminiClient())
+
+    with TestClient(app) as client:
+        db = SessionLocal()
+        try:
+            deal = db.query(Deal).first()
+            deal_id = deal.id
+        finally:
+            db.close()
+
+        resp = client.post(
+            "/api/chat",
+            json={
+                "message": "What are this customer's main concerns?",
+                "deal_id": deal_id,
+                "channel": "chat",
+            },
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["hindsight_used"] is False
+        assert data["memory_backend"] == "sqlite-fallback"
+        assert "SQLite context" in data["reply"]
+        client.delete(f"/api/conversations/{data['conversation_id']}")

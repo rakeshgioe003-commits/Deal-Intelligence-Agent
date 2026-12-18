@@ -35,6 +35,141 @@ def _get_gemini_client():
     return genai.Client(api_key=settings.gemini_api_key.strip())
 
 
+def _get_groq_client():
+    if not settings.groq_configured():
+        return None
+    from openai import OpenAI
+
+    return OpenAI(
+        api_key=settings.groq_api_key.strip(),
+        base_url=settings.groq_base_url.strip(),
+    )
+
+
+def _strip_json_fences(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    return cleaned.strip()
+
+
+def _is_rate_limit_or_quota_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(tok in msg for tok in ("429", "resource_exhausted", "rate limit", "quota", "too many requests"))
+
+
+def _generate_with_gemini_and_groq_fallback(
+    *,
+    prompt: str,
+    system_instruction: str | None = None,
+    history_messages: list[AIMessage] | None = None,
+    context_text: str | None = None,
+    temperature: float = 0.25,
+    json_mode: bool = False,
+) -> str:
+    """
+    Primary: Google Gemini (google-genai).
+    Automatic fallback: Groq (OpenAI-compatible client with openai/gpt-oss-120b)
+    if Gemini returns 429 quota/rate-limit or fails, preserving the exact same
+    system prompt and trimming conversation history to the last 12 messages.
+    """
+    provider = settings.resolved_provider()
+    trimmed_history = list(history_messages or [])[-12:]
+
+    gemini_error: Exception | None = None
+    if provider == "gemini":
+        try:
+            from google.genai import types
+
+            client = _get_gemini_client()
+            if client is None:
+                raise ValueError("Gemini client is not configured.")
+
+            cfg_kwargs: dict[str, Any] = {"temperature": temperature}
+            if system_instruction:
+                cfg_kwargs["system_instruction"] = system_instruction
+            if json_mode:
+                cfg_kwargs["response_mime_type"] = "application/json"
+
+            gemini_prompt = prompt
+            if context_text is not None:
+                history_block = "\n".join(
+                    f"{m.role.upper()}: {m.content}" for m in trimmed_history
+                )
+                gemini_prompt = (
+                    f"RETRIEVED MEMORY & CRM CONTEXT:\n{context_text}\n\n"
+                    + (f"CONVERSATION HISTORY:\n{history_block}\n\n" if history_block else "")
+                    + f"SALES REP QUESTION:\n{prompt}"
+                )
+
+            resp = client.models.generate_content(
+                model=settings.resolved_gemini_model(),
+                contents=gemini_prompt,
+                config=types.GenerateContentConfig(**cfg_kwargs),
+            )
+            text = (getattr(resp, "text", "") or "").strip()
+            if not text:
+                raise ValueError("Empty response returned from Gemini.")
+            return text
+        except Exception as exc:
+            gemini_error = exc
+            if _is_rate_limit_or_quota_error(exc):
+                logger.warning("Gemini returned quota/429 error; falling back to Groq: %s", exc)
+            else:
+                logger.warning("Gemini request failed; attempting Groq fallback: %s", exc)
+
+    if provider in ("gemini", "groq") and settings.groq_configured():
+        groq_client = _get_groq_client()
+        if groq_client is None:
+            raise gemini_error or ValueError("Groq client is not configured.")
+
+        messages: list[dict[str, str]] = []
+        if system_instruction:
+            messages.append({"role": "system", "content": system_instruction})
+
+        if context_text is not None:
+            # Keep context concise enough for Groq's 8,000 TPM free tier alongside 12 history turns
+            safe_context = context_text[:10000]
+            messages.append({
+                "role": "system",
+                "content": f"RETRIEVED MEMORY & CRM CONTEXT:\n{safe_context}",
+            })
+            for m in trimmed_history:
+                role = "assistant" if m.role == "assistant" else "user"
+                messages.append({"role": role, "content": (m.content or "")[:1500]})
+            messages.append({"role": "user", "content": prompt})
+        else:
+            messages.append({"role": "user", "content": prompt[:12000]})
+
+        req_kwargs: dict[str, Any] = {
+            "model": settings.groq_model,
+            "messages": messages,
+            "temperature": temperature,
+        }
+        if json_mode:
+            req_kwargs["response_format"] = {"type": "json_object"}
+
+        try:
+            resp = groq_client.chat.completions.create(**req_kwargs)
+        except Exception as first_exc:
+            if json_mode:
+                # Retry once without response_format in case model rejects json_object parameter
+                req_kwargs.pop("response_format", None)
+                resp = groq_client.chat.completions.create(**req_kwargs)
+            else:
+                raise first_exc
+
+        text = (resp.choices[0].message.content or "").strip() if resp.choices else ""
+        if not text:
+            raise ValueError("Empty response returned from Groq.")
+        return text
+
+    if gemini_error is not None:
+        raise gemini_error
+    raise ValueError("No live AI provider configured.")
+
+
 def test_gemini_connection() -> dict[str, Any]:
     """Validate Gemini API connectivity using the official google-genai SDK."""
     if not settings.gemini_configured():
@@ -73,14 +208,11 @@ def extract_interaction_insights_with_gemini(
     company_name: str,
     competitors: str = "",
 ) -> dict[str, Any] | None:
-    """Use Gemini to extract structured sales memory from an interaction note."""
-    if settings.resolved_provider() != "gemini":
+    """Use primary AI (Gemini) with Groq fallback to extract structured sales memory from an interaction note."""
+    if settings.resolved_provider() not in ("gemini", "groq"):
         return None
 
     try:
-        from google.genai import types
-
-        client = _get_gemini_client()
         prompt = (
             "You are a B2B sales intelligence analyst. Extract structured facts from this customer interaction.\n"
             f"Deal: {deal_name} | Company: {company_name} | Known Competitors: {competitors or 'None'}\n"
@@ -97,22 +229,16 @@ def extract_interaction_insights_with_gemini(
             "- sentiment: one of Positive, Neutral, Cautious, Negative\n"
             "Do not invent facts not present in the interaction text."
         )
-        resp = client.models.generate_content(
-            model=settings.resolved_gemini_model(),
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.1,
-                response_mime_type="application/json",
-            ),
+        raw = _generate_with_gemini_and_groq_fallback(
+            prompt=prompt,
+            temperature=0.1,
+            json_mode=True,
         )
-        raw = (getattr(resp, "text", "") or "").strip()
-        if not raw:
-            return None
-        parsed = json.loads(raw)
+        parsed = json.loads(_strip_json_fences(raw))
         if isinstance(parsed, dict):
             return parsed
     except Exception as exc:
-        logger.warning("Gemini interaction extraction failed, falling back to deterministic extractor: %s", exc)
+        logger.warning("AI interaction extraction failed, falling back to deterministic extractor: %s", exc)
     return None
 
 
@@ -527,13 +653,13 @@ def generate_chat_response(
     elif target_deal and not conversation.deal_id:
         conversation.deal_id = target_deal.id
 
-    # Load prior conversation turns BEFORE inserting current user message
+    # Load prior conversation turns BEFORE inserting current user message (trimmed to last 12 for token limit)
     history_messages = (
         db.query(AIMessage)
         .filter(AIMessage.conversation_id == conversation.id)
         .order_by(AIMessage.id.asc())
         .all()
-    )[-10:]
+    )[-12:]
 
     # Save user message
     user_msg = AIMessage(
@@ -568,26 +694,20 @@ def generate_chat_response(
     mode_used = provider
     suggested_followups: list[str] = []
 
-    if provider == "gemini":
+    if provider in ("gemini", "groq"):
         try:
-            from google.genai import types
-
-            client = _get_gemini_client()
-            history_block = "\n".join(
-                f"{m.role.upper()}: {m.content}" for m in history_messages
-            )
             voice_instruction = (
                 "The user is interacting via the Voice Assistant. Keep the answer concise, natural to speak aloud (2-4 sentences unless more detail is requested), and avoid heavy markdown tables."
                 if channel == "voice"
                 else "Provide a clear, structured, actionable response."
             )
             lang_instruction = (
-                f"Respond in Telugu (te-IN) if appropriate, or clearly using simple terms."
+                "Respond in Telugu (te-IN) if appropriate, or clearly using simple terms."
                 if language.lower().startswith("te")
                 else f"Respond in English ({language})."
             )
             system_instruction = (
-                "You are Deal Intelligence Agent, an intelligent AI Sales & Revenue Copilot powered by Gemini and Hindsight persistent memory.\n"
+                "You are Deal Intelligence Agent, an intelligent AI Sales & Revenue Copilot powered by persistent memory.\n"
                 "RULES:\n"
                 "1. Ground EVERY claim strictly in the retrieved Hindsight memories and SQLite CRM records provided below.\n"
                 "2. Never fabricate meetings, pricing numbers, competitor names, or historical facts that are not in the context.\n"
@@ -596,34 +716,26 @@ def generate_chat_response(
                 f"5. {voice_instruction}\n"
                 f"6. {lang_instruction}"
             )
-            prompt = (
-                f"RETRIEVED MEMORY & CRM CONTEXT:\n{context_text}\n\n"
-                + (f"CONVERSATION HISTORY:\n{history_block}\n\n" if history_block else "")
-                + f"SALES REP QUESTION:\n{clean_message}"
+            reply = _generate_with_gemini_and_groq_fallback(
+                prompt=clean_message,
+                system_instruction=system_instruction,
+                history_messages=history_messages,
+                context_text=context_text,
+                temperature=0.25,
+                json_mode=False,
             )
-            resp = client.models.generate_content(
-                model=settings.resolved_gemini_model(),
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=0.25,
-                ),
-            )
-            reply = (getattr(resp, "text", "") or "").strip()
-            if not reply:
-                raise ValueError("Empty response returned from Gemini.")
-            mode_used = f"gemini ({settings.resolved_gemini_model()})"
+            mode_used = "ai"
             suggested_followups = (
                 ["What should I do next?", "Prepare me for my next meeting.", "What objections did this customer raise?"]
                 if target_deal
                 else ["Which deals are at risk?", "Which customers need follow-up?"]
             )
         except Exception as exc:
-            logger.warning("Gemini chat failed, falling back to Demo Mode: %s", exc)
+            logger.warning("Primary and fallback AI providers unavailable, using Demo Mode: %s", exc)
             reply, suggested_followups = _generate_demo_response(
                 db, clean_message, target_deal, hindsight_result, history_messages
             )
-            reply = f"[Demo Fallback — Gemini unavailable: {exc}]\n\n{reply}"
+            reply = f"[Demo Fallback — AI unavailable: {exc}]\n\n{reply}"
             mode_used = "demo-fallback"
     else:
         reply, suggested_followups = _generate_demo_response(
@@ -669,11 +781,8 @@ def enhance_pre_call_briefing(db: Session, deal: Deal) -> dict[str, Any]:
     base["hindsight_used"] = bool(hindsight_res.get("used") and hindsight_res.get("memories"))
     base["mode"] = "demo"
 
-    if settings.resolved_provider() == "gemini":
+    if settings.resolved_provider() in ("gemini", "groq"):
         try:
-            from google.genai import types
-
-            client = _get_gemini_client()
             context_text, _ = _build_deal_context_text(db, deal, hindsight_res)
             prompt = (
                 "Generate a crisp executive 'meeting_preparation_summary', 4 'suggested_talking_points', "
@@ -681,24 +790,21 @@ def enhance_pre_call_briefing(db: Session, deal: Deal) -> dict[str, Any]:
                 "Return ONLY JSON with keys: meeting_preparation_summary (string), suggested_talking_points (array of strings), recommended_next_actions (array of strings).\n\n"
                 f"{context_text}"
             )
-            resp = client.models.generate_content(
-                model=settings.resolved_gemini_model(),
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.2,
-                    response_mime_type="application/json",
-                ),
+            raw = _generate_with_gemini_and_groq_fallback(
+                prompt=prompt,
+                temperature=0.2,
+                json_mode=True,
             )
-            parsed = json.loads((getattr(resp, "text", "") or "").strip())
+            parsed = json.loads(_strip_json_fences(raw))
             if parsed.get("meeting_preparation_summary"):
                 base["meeting_preparation_summary"] = parsed["meeting_preparation_summary"]
             if parsed.get("suggested_talking_points"):
                 base["suggested_talking_points"] = parsed["suggested_talking_points"]
             if parsed.get("recommended_next_actions"):
                 base["recommended_next_actions"] = parsed["recommended_next_actions"]
-            base["mode"] = f"gemini ({settings.resolved_gemini_model()})"
+            base["mode"] = "ai"
         except Exception as exc:
-            logger.warning("Gemini pre-call enhancement failed, using grounded SQLite briefing: %s", exc)
+            logger.warning("AI pre-call enhancement failed, using grounded SQLite briefing: %s", exc)
     return base
 
 
@@ -714,11 +820,8 @@ def enhance_deal_analysis(db: Session, deal: Deal) -> dict[str, Any]:
     analysis["hindsight_memories"] = hindsight_res.get("memories", [])[:6]
     analysis["mode"] = "demo"
 
-    if settings.resolved_provider() == "gemini":
+    if settings.resolved_provider() in ("gemini", "groq"):
         try:
-            from google.genai import types
-
-            client = _get_gemini_client()
             context_text, _ = _build_deal_context_text(db, deal, hindsight_res)
             prompt = (
                 "Analyze this sales deal strictly from the retrieved context and return ONLY JSON with:\n"
@@ -729,21 +832,18 @@ def enhance_deal_analysis(db: Session, deal: Deal) -> dict[str, Any]:
                 "- recommended_followup_message: string (ready-to-send email)\n\n"
                 f"{context_text}"
             )
-            resp = client.models.generate_content(
-                model=settings.resolved_gemini_model(),
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.25,
-                    response_mime_type="application/json",
-                ),
+            raw = _generate_with_gemini_and_groq_fallback(
+                prompt=prompt,
+                temperature=0.25,
+                json_mode=True,
             )
-            parsed = json.loads((getattr(resp, "text", "") or "").strip())
+            parsed = json.loads(_strip_json_fences(raw))
             for k in ("customer_interest", "risk_explanation", "personalized_strategies", "suggested_next_actions", "recommended_followup_message"):
                 if parsed.get(k):
                     analysis[k] = parsed[k]
-            analysis["mode"] = f"gemini ({settings.resolved_gemini_model()})"
+            analysis["mode"] = "ai"
         except Exception as exc:
-            logger.warning("Gemini deal analysis failed, using grounded SQLite analysis: %s", exc)
+            logger.warning("AI deal analysis failed, using grounded SQLite analysis: %s", exc)
     return analysis
 
 
@@ -796,29 +896,25 @@ def analyze_objections_with_ai(db: Session) -> dict[str, Any]:
     )
     mode = "demo"
 
-    if settings.resolved_provider() == "gemini" and objections:
+    if settings.resolved_provider() in ("gemini", "groq") and objections:
         try:
-            from google.genai import types
-
-            client = _get_gemini_client()
             obj_lines = "\n".join(
                 f"- [{o.resolution_status}] {o.category}: {o.description} (Success: {o.successful_approach or 'N/A'})"
                 for o in objections[:20]
             )
-            resp = client.models.generate_content(
-                model=settings.resolved_gemini_model(),
-                contents=(
+            text = _generate_with_gemini_and_groq_fallback(
+                prompt=(
                     "Summarize key objection patterns and winning counter-strategies in 2-3 sentences based strictly on these CRM objections:\n"
                     + obj_lines
                 ),
-                config=types.GenerateContentConfig(temperature=0.2),
+                temperature=0.2,
+                json_mode=False,
             )
-            text = (getattr(resp, "text", "") or "").strip()
             if text:
                 ai_summary = text
-                mode = f"gemini ({settings.resolved_gemini_model()})"
+                mode = "ai"
         except Exception as exc:
-            logger.warning("Gemini objection summary failed: %s", exc)
+            logger.warning("AI objection summary failed: %s", exc)
 
     return {
         "total_objections": len(objections),

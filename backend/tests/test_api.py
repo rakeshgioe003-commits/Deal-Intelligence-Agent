@@ -167,3 +167,101 @@ def test_full_deal_memory_and_shared_ai_brain():
         assert del_conv.status_code == 200
         del_deal = client_after_restart.delete(f"/api/deals/{created_deal_id}")
         assert del_deal.status_code == 200
+
+
+def test_gemini_429_falls_back_to_groq_with_same_system_prompt_and_12_msg_limit(monkeypatch):
+    from app.config import settings
+    from app.database.session import SessionLocal
+    from app.models.entities import AIConversation, AIMessage, Deal
+    from app.services import ai_service
+
+    captured: dict = {}
+
+    class FakeGeminiModels:
+        def generate_content(self, **kwargs):
+            captured["gemini_system"] = kwargs["config"].system_instruction
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: Quota exceeded")
+
+    class FakeGeminiClient:
+        models = FakeGeminiModels()
+
+    class FakeGroqCompletions:
+        def create(self, **kwargs):
+            captured["groq_model"] = kwargs["model"]
+            captured["groq_messages"] = kwargs["messages"]
+
+            class Msg:
+                content = "Prepared flexible pricing recommendation from stored memory."
+
+            class Choice:
+                message = Msg()
+
+            class Resp:
+                choices = [Choice()]
+
+            return Resp()
+
+    class FakeGroqChat:
+        completions = FakeGroqCompletions()
+
+    class FakeGroqClient:
+        chat = FakeGroqChat()
+
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(settings, "ai_provider", "auto")
+    monkeypatch.setattr(settings, "gemini_api_key", "dummy-gemini-key-for-mock-test")
+    monkeypatch.setattr(settings, "groq_api_key", "dummy-groq-key-for-mock-test")
+    monkeypatch.setattr(settings, "groq_model", "openai/gpt-oss-120b")
+    monkeypatch.setattr(ai_service, "_get_gemini_client", lambda: FakeGeminiClient())
+    monkeypatch.setattr(ai_service, "_get_groq_client", lambda: FakeGroqClient())
+
+    with TestClient(app) as client:
+        db = SessionLocal()
+        try:
+            deal = db.query(Deal).first()
+            conv = AIConversation(deal_id=deal.id, channel="chat", title="Trim Test")
+            db.add(conv)
+            db.flush()
+            # Insert 18 prior messages (9 user + 9 assistant)
+            for idx in range(18):
+                db.add(AIMessage(
+                    conversation_id=conv.id,
+                    role="user" if idx % 2 == 0 else "assistant",
+                    content=f"History message #{idx + 1}",
+                    mode="ai",
+                    channel="chat",
+                    deal_id=deal.id,
+                ))
+            db.commit()
+            conv_id = conv.id
+            deal_id = deal.id
+        finally:
+            db.close()
+
+        resp = client.post(
+            "/api/chat",
+            json={
+                "message": "What should I do next?",
+                "deal_id": deal_id,
+                "conversation_id": conv_id,
+                "channel": "chat",
+            },
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["reply"] == "Prepared flexible pricing recommendation from stored memory."
+        assert data["mode"] == "ai"
+
+        # Verify Groq used openai/gpt-oss-120b, same system prompt, and trimmed history to 12 messages
+        assert captured["groq_model"] == "openai/gpt-oss-120b"
+        groq_msgs = captured["groq_messages"]
+        assert groq_msgs[0]["role"] == "system"
+        assert groq_msgs[0]["content"] == captured["gemini_system"]
+        # 2 system messages (system prompt + context) + 12 history messages + 1 current user question = 15 messages
+        assert len(groq_msgs) == 15
+        history_slice = groq_msgs[2:14]
+        assert len(history_slice) == 12
+        assert history_slice[0]["content"] == "History message #7"
+        assert history_slice[-1]["content"] == "History message #18"
+
+        client.delete(f"/api/conversations/{conv_id}")

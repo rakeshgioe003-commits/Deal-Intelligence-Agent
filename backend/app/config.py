@@ -13,6 +13,7 @@ PLACEHOLDER_KEYS = {
     "your_new_hindsight_api_key",
     "paste_new_gemini_api_key_here",
     "paste_new_hindsight_api_key_here",
+    "paste_groq_api_key_here",
     "your_gemini_api_key",
     "your_hindsight_api_key",
     "your-api-key",
@@ -37,12 +38,16 @@ class Settings(BaseSettings):
     cors_origins: str = "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5173,http://localhost:5173"
 
     demo_mode: bool = False
-    ai_provider: str = "auto"  # auto | gemini | demo | openai
+    ai_provider: str = "auto"  # auto | gemini | groq | demo | openai
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     openai_base_url: str = "https://api.openai.com/v1"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-120b"
 
     hindsight_api_key: str = ""
     hindsight_base_url: str = "https://api.hindsight.ai"
@@ -62,6 +67,9 @@ class Settings(BaseSettings):
     def gemini_configured(self) -> bool:
         return is_valid_configured_key(self.gemini_api_key)
 
+    def groq_configured(self) -> bool:
+        return is_valid_configured_key(self.groq_api_key)
+
     def hindsight_configured(self) -> bool:
         return is_valid_configured_key(self.hindsight_api_key)
 
@@ -72,12 +80,18 @@ class Settings(BaseSettings):
         if provider == "demo":
             return "demo"
         if provider == "gemini":
-            return "gemini" if self.gemini_configured() else "demo"
+            if self.gemini_configured():
+                return "gemini"
+            return "groq" if self.groq_configured() else "demo"
+        if provider == "groq":
+            return "groq" if self.groq_configured() else "demo"
         if provider == "openai":
             return "openai" if is_valid_configured_key(self.openai_api_key) else "demo"
-        # auto: prioritize Gemini as primary engine
+        # auto: prioritize Gemini as primary engine, with Groq fallback
         if self.gemini_configured():
             return "gemini"
+        if self.groq_configured():
+            return "groq"
         if is_valid_configured_key(self.openai_api_key):
             return "openai"
         return "demo"

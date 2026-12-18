@@ -297,7 +297,7 @@
                   </div>`
                   )
                   .join('')
-              : '<p style="font-size:13px;color:#cbd5e1;">Record interactions to surface automated deal patterns.</p>'
+              : '<p style="font-size:13px;color:#CDE6E3;">Record interactions to surface automated deal patterns.</p>'
           }
         </div>
       </div>
@@ -394,7 +394,7 @@
     Charts.renderBarChart(document.getElementById('chart-wonlost'), charts.won_vs_lost, {
       labelKey: 'name',
       valueKey: 'count',
-      colors: ['#10b981', '#f43f5e', '#1e3a8a'],
+      colors: ['#0D9488', '#F43F5E', '#103638'],
     });
     Charts.renderBarChart(document.getElementById('chart-risk'), charts.deal_risk_distribution, {
       labelKey: 'risk',
@@ -529,7 +529,7 @@
               <button class="btn btn-outline btn-sm" id="detail-inter-btn">+ Log Interaction</button>
             </div>
 
-            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:12px;font-size:12px;margin-bottom:16px;">
+            <div style="background:#EEF6F4;border:1px solid var(--border);border-radius:12px;padding:12px;font-size:12px;margin-bottom:16px;">
               <strong>Risk Assessment: ${esc(detail.risk_status)} (${detail.risk_score}/100)</strong>
               <div style="color:#475569;margin-top:4px;">${esc(detail.risk_reason)}</div>
             </div>
@@ -539,7 +539,7 @@
               ${detail.memories
                 .map(
                   (m) => `
-                <div style="padding:10px;border-radius:10px;border:1px solid #f1f5f9;background:#f8fafc;font-size:12px;">
+                <div style="padding:10px;border-radius:10px;border:1px solid #D5E8E4;background:#EEF6F4;font-size:12px;">
                   <div class="row-between">
                     <strong>${esc(m.title)}</strong>
                     <span class="pill ${m.hindsight_synced ? 'pill-sky' : 'pill-slate'}">${m.hindsight_synced ? 'Hindsight + SQLite' : 'SQLite'}</span>
@@ -568,7 +568,7 @@
               ${detail.followups
                 .map(
                   (fu) => `
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #f1f5f9;border-radius:10px;font-size:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid #D5E8E4;border-radius:10px;font-size:12px;">
                   <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
                     <input type="checkbox" data-toggle-fu="${fu.id}" data-fu-status="${esc(fu.status)}" ${fu.status === 'Completed' ? 'checked' : ''} />
                     <span style="${fu.status === 'Completed' ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${esc(fu.title)}</span>
@@ -589,7 +589,7 @@
               ${detail.stakeholders
                 .map(
                   (st) => `
-                <div style="padding:8px 10px;border:1px solid #f1f5f9;border-radius:10px;font-size:12px;">
+                <div style="padding:8px 10px;border:1px solid #D5E8E4;border-radius:10px;font-size:12px;">
                   <strong>${esc(st.name)}</strong> ${st.role ? `— ${esc(st.role)}` : ''}
                   ${st.concerns ? `<div class="sub-meta">Concern: ${esc(st.concerns)}</div>` : ''}
                 </div>`
@@ -770,7 +770,7 @@
               </div>
               <button class="btn btn-outline btn-sm" id="close-cust-prof">Close</button>
             </div>
-            ${prof.preferences ? `<div style="padding:10px;border-radius:10px;background:var(--sky-50);border:1px solid #bae6fd;font-size:12px;margin-bottom:14px;"><strong>Preferences:</strong> ${esc(prof.preferences)}</div>` : ''}
+            ${prof.preferences ? `<div style="padding:10px;border-radius:10px;background:var(--sky-50);border:1px solid #99F6E4;font-size:12px;margin-bottom:14px;"><strong>Preferences:</strong> ${esc(prof.preferences)}</div>` : ''}
 
             <h4 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;color:var(--navy-900);">Connected Deals (${(prof.deals || []).length})</h4>
             <div class="item-list" style="margin-bottom:14px;">
@@ -803,7 +803,7 @@
               ${(prof.interactions || [])
                 .map(
                   (i) => `
-                <div style="padding:8px 10px;border:1px solid #f1f5f9;border-radius:10px;font-size:12px;">
+                <div style="padding:8px 10px;border:1px solid #D5E8E4;border-radius:10px;font-size:12px;">
                   <div class="row-between"><strong>${esc(i.interaction_type)}</strong><span>${esc(i.interaction_date)}</span></div>
                   <div style="margin-top:4px;">${esc(i.summary)}</div>
                 </div>`
@@ -918,7 +918,7 @@
                   </div>
                   <p style="margin:10px 0 6px;font-size:14px;font-weight:500;">${esc(i.summary)}</p>
                   ${i.raw_notes ? `<p class="sub-meta" style="margin:0;">${esc(i.raw_notes)}</p>` : ''}
-                  <div class="badges-row" style="margin-top:12px;padding-top:10px;border-top:1px solid #f1f5f9;">
+                  <div class="badges-row" style="margin-top:12px;padding-top:10px;border-top:1px solid #D5E8E4;">
                     <span class="pill ${sync.synced ? 'pill-sky' : 'pill-slate'}">🧠 ${sync.synced ? 'Synced to Hindsight + SQLite' : 'Stored in SQLite Memory'}</span>
                     ${comps.map((c) => `<span class="pill pill-indigo">Competitor: ${esc(c)}</span>`).join('')}
                     ${objs.map((o) => `<span class="pill pill-rose">Objection: ${esc(o.category)}</span>`).join('')}
@@ -996,10 +996,9 @@
             <p style="margin:10px 0 0;font-size:13.5px;"><strong>Customer Interest:</strong> ${esc(a.customer_interest)}</p>
             <p style="margin:6px 0 0;font-size:12.5px;color:#475569;"><strong>Risk Explanation:</strong> ${esc(a.risk_explanation)}</p>
           </div>
-          <div style="background:var(--navy-900);color:#fff;padding:14px 18px;border-radius:14px;min-width:220px;">
-            <div style="font-size:11px;color:var(--sky-400);font-weight:700;text-transform:uppercase;">Engine & Memory</div>
-            <div style="font-weight:700;margin-top:4px;">${esc(a.mode || 'demo')}</div>
-            <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">${a.hindsight_used ? 'Hindsight AI + SQLite' : 'SQLite Persistent Memory'}</div>
+          <div style="background:var(--dark-card);color:#fff;padding:14px 18px;border-radius:14px;min-width:220px;border:1px solid rgba(45,212,191,0.25);">
+            <div style="font-size:11px;color:var(--turquoise);font-weight:700;text-transform:uppercase;">Persistent Memory</div>
+            <div style="font-weight:700;margin-top:4px;">${a.hindsight_used ? 'Hindsight AI + SQLite' : 'SQLite Persistent Memory'}</div>
           </div>
         </div>
       </div>
@@ -1029,7 +1028,7 @@
           <div class="item-list">
             ${a.competitor_threats.map((c) => `<div style="padding:9px;border-radius:10px;background:#fffbeb;font-size:12px;"><strong>Competitor:</strong> ${esc(c)}</div>`).join('')}
             ${a.pricing_concerns.map((p) => `<div style="padding:9px;border-radius:10px;background:#f0f9ff;font-size:12px;"><strong>Pricing:</strong> ${esc(p)}</div>`).join('')}
-            ${a.stakeholder_concerns.map((s) => `<div style="padding:9px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);font-size:12px;"><strong>Stakeholder:</strong> ${esc(s)}</div>`).join('')}
+            ${a.stakeholder_concerns.map((s) => `<div style="padding:9px;border-radius:10px;background:#EEF6F4;border:1px solid var(--border);font-size:12px;"><strong>Stakeholder:</strong> ${esc(s)}</div>`).join('')}
           </div>
         </div>
 
@@ -1048,7 +1047,7 @@
             <h3 style="margin:0;font-size:14px;color:var(--navy-900);">✉️ Smart Follow-Up Message</h3>
             <button class="btn btn-navy btn-sm" id="copy-fu-email-btn">Copy Email</button>
           </div>
-          <pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:14px;margin:0;line-height:1.5;">${esc(a.recommended_followup_message)}</pre>
+          <pre style="white-space:pre-wrap;font-family:inherit;font-size:12.5px;background:#EEF6F4;border:1px solid var(--border);border-radius:12px;padding:14px;margin:0;line-height:1.5;">${esc(a.recommended_followup_message)}</pre>
         </div>
 
         <div class="card">
@@ -1059,7 +1058,7 @@
                 ? a.similar_deals
                     .map(
                       (sim) => `
-                  <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:#f8fafc;font-size:12px;">
+                  <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:#EEF6F4;font-size:12px;">
                     <div class="row-between">
                       <strong>${esc(sim.deal_name)} (${esc(sim.company_name)})</strong>
                       ${stagePill(sim.stage)}
@@ -1113,7 +1112,7 @@
 
       <div class="insights-banner">
         <div class="row-between">
-          <strong style="font-size:13px;">✨ AI Objection Pattern Summary (${esc(ana.mode)})</strong>
+          <strong style="font-size:13px;">✨ AI Objection Pattern Summary</strong>
           <span class="pill pill-sky">${ana.resolved_count} Resolved • ${ana.unresolved_count} Unresolved</span>
         </div>
         <p style="margin:8px 0 0;font-size:13.5px;color:#e2e8f0;line-height:1.5;">${esc(ana.ai_summary)}</p>
@@ -1130,7 +1129,7 @@
             ${ana.recommendations
               .map(
                 (r) => `
-              <div style="padding:10px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);font-size:12px;">
+              <div style="padding:10px;border-radius:10px;background:#EEF6F4;border:1px solid var(--border);font-size:12px;">
                 <div class="row-between"><strong>${esc(r.category)}</strong><span style="color:var(--rose);">${r.unresolved} open / ${r.count}</span></div>
                 <div style="color:#475569;margin-top:4px;">${esc(r.recommended_response)}</div>
               </div>`
@@ -1169,7 +1168,7 @@
     Charts.renderBarChart(document.getElementById('chart-obj-cats'), ana.by_category, {
       labelKey: 'category',
       valueKey: 'total',
-      colors: ['#f43f5e', '#f59e0b', '#1e3a8a', '#0ea5e9'],
+      colors: ['#F43F5E', '#F59E0B', '#103638', '#0D9488'],
     });
 
     document.getElementById('obj-status-filter').onchange = (e) => {
@@ -1271,7 +1270,6 @@
                           ? `
                         <div class="msg-meta">
                           <div class="badges-row">
-                            <span class="pill pill-slate">${esc(m.mode)}</span>
                             ${(m.sources || []).slice(0, 3).map((s) => `<span class="pill pill-sky">${esc(s.source)}: ${esc(s.title)}</span>`).join('')}
                           </div>
                           <button class="link-btn" data-copy-msg="${m.id}">Copy</button>
@@ -1443,7 +1441,7 @@
           <div class="voice-console">
             <div class="row-between" style="width:100%;align-items:center;">
               <span class="pill ${vc.status === 'listening' ? 'pill-sky' : vc.status === 'speaking' ? 'pill-emerald' : 'pill-slate'}">${statusLabels[vc.status]}</span>
-              <span style="font-size:11.5px;color:#cbd5e1;">${esc(state.voiceMeta.memory || 'Hindsight + SQLite')} • ${esc(state.voiceMeta.mode || 'Shared AI Brain')}</span>
+              <span style="font-size:11.5px;color:#CDE6E3;">${esc(state.voiceMeta.memory || 'Hindsight + SQLite')}</span>
             </div>
 
             <div class="mic-stage">
@@ -1502,9 +1500,9 @@
                         .map(
                           (m) => `
                       <div style="padding:10px;border-radius:12px;font-size:12px;${
-                        m.role === 'user' ? 'background:var(--navy-900);color:#fff;margin-left:20px;' : 'background:#f8fafc;border:1px solid var(--border);'
+                        m.role === 'user' ? 'background:var(--navy-900);color:#fff;margin-left:20px;' : 'background:#EEF6F4;border:1px solid var(--border);'
                       }">
-                        <div style="font-size:10px;opacity:.75;margin-bottom:4px;"><strong>${m.role === 'user' ? 'SALES REP' : 'COPILOT'} (${esc(m.channel)})</strong> • ${esc(m.mode)}</div>
+                        <div style="font-size:10px;opacity:.75;margin-bottom:4px;"><strong>${m.role === 'user' ? 'SALES REP' : 'COPILOT'} (${esc(m.channel)})</strong></div>
                         <div style="white-space:pre-wrap;">${esc(m.content)}</div>
                       </div>`
                         )
@@ -1646,11 +1644,11 @@
         ${
           state.testResults
             ? `<div class="grid-2" style="margin-top:14px;margin-bottom:0;">
-                <div style="padding:10px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);font-size:12px;">
+                <div style="padding:10px;border-radius:10px;background:#EEF6F4;border:1px solid var(--border);font-size:12px;">
                   <strong>Gemini: ${esc(state.testResults.gemini?.status)}</strong>
                   <div class="sub-meta">${esc(state.testResults.gemini?.message)}</div>
                 </div>
-                <div style="padding:10px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);font-size:12px;">
+                <div style="padding:10px;border-radius:10px;background:#EEF6F4;border:1px solid var(--border);font-size:12px;">
                   <strong>Hindsight: ${esc(state.testResults.hindsight?.status)}</strong>
                   <div class="sub-meta">${esc(state.testResults.hindsight?.message)}</div>
                 </div>
@@ -1953,7 +1951,7 @@
     const b = await API.preCallBriefing(dealId);
 
     const section = (title, items) => `
-      <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:#f8fafc;">
+      <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:#EEF6F4;">
         <h4 style="margin:0 0 6px;font-size:11.5px;text-transform:uppercase;color:var(--navy-900);">${esc(title)}</h4>
         <ul style="margin:0;padding-left:18px;font-size:12.5px;color:#334155;line-height:1.5;">
           ${items.map((x) => `<li>${esc(x)}</li>`).join('')}
@@ -1976,8 +1974,8 @@
       <div class="modal-body">
         <div style="padding:14px;border-radius:12px;background:var(--navy-50);border:1px solid var(--navy-100);margin-bottom:14px;font-size:13px;">
           <div class="row-between" style="margin-bottom:4px;">
-            <strong style="color:var(--navy-700);">EXECUTIVE SUMMARY</strong>
-            <span class="pill pill-sky">${b.hindsight_used ? 'Hindsight + SQLite' : 'SQLite'} • ${esc(b.mode || 'demo')}</span>
+            <strong style="color:var(--heading);">EXECUTIVE SUMMARY</strong>
+            <span class="pill pill-sky">${b.hindsight_used ? 'Hindsight + SQLite' : 'SQLite Memory'}</span>
           </div>
           <div>${esc(b.meeting_preparation_summary)}</div>
         </div>

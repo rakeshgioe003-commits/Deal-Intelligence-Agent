@@ -16,13 +16,13 @@
   function renderBarChart(container, items, opts = {}) {
     if (!container) return;
     if (!items || !items.length) {
-      container.innerHTML = '<div style="color:#64748b;font-size:12px;padding:40px 0;text-align:center;">No data available</div>';
+      container.innerHTML = '<div style="color:#4D7270;font-size:12px;padding:40px 0;text-align:center;">No data available</div>';
       return;
     }
     const {
       labelKey = 'label',
       valueKey = 'value',
-      colors = ['#1e3a8a', '#2563eb', '#0ea5e9', '#38bdf8', '#10b981', '#f43f5e'],
+      colors = ['#103638', '#0D9488', '#14B8A6', '#2DD4BF', '#10B981', '#F43F5E'],
       isCurrency = false,
       height = 220,
     } = opts;
@@ -51,8 +51,8 @@
             <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, barH).toFixed(1)}" rx="6" fill="${color}">
               <title>${esc(item[labelKey])}: ${isCurrency ? '$' + v.toLocaleString() : v}</title>
             </rect>
-            <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">${formatShort(v, isCurrency)}</text>
-            <text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="#475569">${esc(lbl)}</text>
+            <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#103638">${formatShort(v, isCurrency)}</text>
+            <text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="#4D7270">${esc(lbl)}</text>
           </g>
         `;
       })
@@ -60,10 +60,10 @@
 
     container.innerHTML = `
       <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" />
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#e2e8f0" />
-        <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="10" fill="#64748b">${formatShort(maxVal, isCurrency)}</text>
-        <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="10" fill="#64748b">0</text>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#B8D8D4" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#D5E8E4" />
+        <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="10" fill="#4D7270">${formatShort(maxVal, isCurrency)}</text>
+        <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="10" fill="#4D7270">0</text>
         ${bars}
       </svg>
     `;
@@ -72,7 +72,7 @@
   function renderMonthlyRevenueChart(container, items) {
     if (!container) return;
     if (!items || !items.length) {
-      container.innerHTML = '<div style="color:#64748b;font-size:12px;padding:40px 0;text-align:center;">No monthly revenue data</div>';
+      container.innerHTML = '<div style="color:#4D7270;font-size:12px;padding:40px 0;text-align:center;">No monthly revenue data</div>';
       return;
     }
     const width = 480;
@@ -96,13 +96,13 @@
         const cx = padL + idx * slotW + slotW / 2;
         return `
           <g>
-            <rect x="${(cx - barW - 2).toFixed(1)}" y="${(padT + plotH - expH).toFixed(1)}" width="${barW}" height="${Math.max(2, expH).toFixed(1)}" rx="4" fill="#38bdf8">
+            <rect x="${(cx - barW - 2).toFixed(1)}" y="${(padT + plotH - expH).toFixed(1)}" width="${barW}" height="${Math.max(2, expH).toFixed(1)}" rx="4" fill="#2DD4BF">
               <title>${esc(item.month)} Expected: $${exp.toLocaleString()}</title>
             </rect>
-            <rect x="${(cx + 2).toFixed(1)}" y="${(padT + plotH - wonH).toFixed(1)}" width="${barW}" height="${Math.max(2, wonH).toFixed(1)}" rx="4" fill="#1e3a8a">
+            <rect x="${(cx + 2).toFixed(1)}" y="${(padT + plotH - wonH).toFixed(1)}" width="${barW}" height="${Math.max(2, wonH).toFixed(1)}" rx="4" fill="#103638">
               <title>${esc(item.month)} Closed Won: $${won.toLocaleString()}</title>
             </rect>
-            <text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="#475569">${esc(item.month)}</text>
+            <text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="#4D7270">${esc(item.month)}</text>
           </g>
         `;
       })
@@ -110,13 +110,13 @@
 
     container.innerHTML = `
       <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" />
-        <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="10" fill="#64748b">${formatShort(maxVal, true)}</text>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#B8D8D4" />
+        <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="10" fill="#4D7270">${formatShort(maxVal, true)}</text>
         ${groups}
       </svg>
-      <div style="display:flex;gap:16px;justify-content:center;font-size:11px;color:#475569;margin-top:4px;">
-        <span><span style="display:inline-block;width:10px;height:10px;background:#38bdf8;border-radius:3px;margin-right:4px;"></span>Expected Pipeline</span>
-        <span><span style="display:inline-block;width:10px;height:10px;background:#1e3a8a;border-radius:3px;margin-right:4px;"></span>Closed Won</span>
+      <div style="display:flex;gap:16px;justify-content:center;font-size:11px;color:#4D7270;margin-top:4px;">
+        <span><span style="display:inline-block;width:10px;height:10px;background:#2DD4BF;border-radius:3px;margin-right:4px;"></span>Expected Pipeline</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#103638;border-radius:3px;margin-right:4px;"></span>Closed Won</span>
       </div>
     `;
   }
@@ -125,10 +125,10 @@
     if (!container) return;
     const total = (items || []).reduce((acc, it) => acc + (Number(it[opts.valueKey || 'count']) || 0), 0);
     if (!total) {
-      container.innerHTML = '<div style="color:#64748b;font-size:12px;padding:40px 0;text-align:center;">No deals yet</div>';
+      container.innerHTML = '<div style="color:#4D7270;font-size:12px;padding:40px 0;text-align:center;">No deals yet</div>';
       return;
     }
-    const colors = opts.colors || ['#1e3a8a', '#2563eb', '#0ea5e9', '#38bdf8', '#10b981', '#f43f5e'];
+    const colors = opts.colors || ['#103638', '#0D9488', '#14B8A6', '#2DD4BF', '#10B981', '#F43F5E'];
     const labelKey = opts.labelKey || 'stage';
     const valueKey = opts.valueKey || 'count';
     const r = 56;
@@ -156,7 +156,7 @@
     const legend = items
       .map(
         (item, idx) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;gap:8px;color:#103638;">
           <span style="display:flex;align-items:center;gap:6px;">
             <span style="width:10px;height:10px;border-radius:3px;background:${colors[idx % colors.length]};display:inline-block;"></span>
             ${esc(item[labelKey])}
@@ -171,8 +171,8 @@
       <div style="display:flex;align-items:center;justify-content:space-around;gap:12px;flex-wrap:wrap;">
         <svg width="160" height="160" viewBox="0 0 160 160">
           ${segments}
-          <text x="80" y="78" text-anchor="middle" font-size="20" font-weight="800" fill="#0b1936">${total}</text>
-          <text x="80" y="94" text-anchor="middle" font-size="10" fill="#64748b">Deals</text>
+          <text x="80" y="78" text-anchor="middle" font-size="20" font-weight="800" fill="#103638">${total}</text>
+          <text x="80" y="94" text-anchor="middle" font-size="10" fill="#4D7270">Deals</text>
         </svg>
         <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px;">${legend}</div>
       </div>

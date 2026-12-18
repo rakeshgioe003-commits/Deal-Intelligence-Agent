@@ -279,6 +279,7 @@ def test_sqlite_wal_and_busy_timeout_configured():
 
 
 def test_hindsight_strict_4s_timeout_and_immediate_sqlite_chat_fallback(monkeypatch):
+    import asyncio
     from app.config import settings
     from app.database.session import SessionLocal
     from app.models.entities import Deal
@@ -291,7 +292,7 @@ def test_hindsight_strict_4s_timeout_and_immediate_sqlite_chat_fallback(monkeypa
         assert client_instance._timeout == 4.0
         assert client_instance._max_attempts == 1
     finally:
-        client_instance.close()
+        asyncio.run(client_instance.aclose())
 
     # 2. Verify chat immediately skips Hindsight when it times out / is unreachable and answers from SQLite
     class SlowBrokenHindsightClient:

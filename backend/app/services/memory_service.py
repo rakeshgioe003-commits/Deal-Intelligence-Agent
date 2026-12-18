@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -56,6 +57,24 @@ def _create_hindsight_client():
         timeout=HINDSIGHT_TIMEOUT_SECONDS,
         max_attempts=1,
     )
+
+
+def _close_hindsight_client(client) -> None:
+    if client is None:
+        return
+    try:
+        asyncio.get_running_loop()
+        client.close()
+    except RuntimeError:
+        try:
+            asyncio.run(client.aclose())
+        except Exception:
+            try:
+                client.close()
+            except Exception:
+                pass
+    except Exception:
+        pass
 
 
 def retain_to_hindsight(
@@ -147,11 +166,7 @@ def retain_to_hindsight(
             "error": str(exc),
         }
     finally:
-        if client is not None:
-            try:
-                client.close()
-            except Exception:
-                pass
+        _close_hindsight_client(client)
 
 
 def recall_from_hindsight(
@@ -228,11 +243,7 @@ def recall_from_hindsight(
         logger.warning("Hindsight recall failed: %s", exc)
         return {"used": False, "memories": [], "reflection": "", "error": str(exc)}
     finally:
-        if client is not None:
-            try:
-                client.close()
-            except Exception:
-                pass
+        _close_hindsight_client(client)
 
 
 def test_hindsight_connection() -> dict[str, Any]:
@@ -259,11 +270,7 @@ def test_hindsight_connection() -> dict[str, Any]:
             "message": f"Hindsight connection failed: {exc}",
         }
     finally:
-        if client is not None:
-            try:
-                client.close()
-            except Exception:
-                pass
+        _close_hindsight_client(client)
 
 
 def _split_sentences(text: str) -> list[str]:
